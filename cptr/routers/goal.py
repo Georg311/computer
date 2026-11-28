@@ -163,10 +163,9 @@ async def create_goal(request: Request, body: GoalCreateRequest):
 
     # Set this as the focused goal
     state.focused_goal_id = goal_id
-    state.persistence.save_state()
+    state.save_all_goals()
     state.focused_goal_id = goal_id
-    state.persistence.save_state()
-    # Write ledger entry for goal_created
+    state.save_all_goals()
     try:
         state.ledger.append(goal_id, "goal_created", {"objective": draft.objective})
     except Exception as e:
