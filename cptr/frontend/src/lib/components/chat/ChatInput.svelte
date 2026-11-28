@@ -2158,8 +2158,8 @@ const combinedQueue = $derived.by(() => {
 					}}
 					class="slash-command-row flex items-center gap-2 w-full h-6 px-2 rounded-xl text-xs text-left transition-colors duration-75
 						{selectedSlashCommand('goal') ? 'app-interactive-active' : ''}"
-					onmousedown={(e) => e.preventDefault()}
-					onclick={() => {
+					onmousedown={(e) => {
+						e.preventDefault();
 						runSlashCommand('goal');
 					}}
 					onmouseenter={() => selectSlashCommand('goal')}
