@@ -76,6 +76,9 @@ CLAUDE_CODE_MAX_BUFFER_SIZE = _env_int("CPTR_CLAUDE_CODE_MAX_BUFFER_SIZE", 128 *
 WORKSPACE_AUTO_GITIGNORE_DOT_CPTR_ENV = os.environ.get("CPTR_AUTO_GITIGNORE_DOT_CPTR")
 WORKSPACE_AUTO_GITIGNORE_DOT_CPTR = _env_bool("CPTR_AUTO_GITIGNORE_DOT_CPTR", "true")
 
+# ── Goal auto-continue dispatcher ──────────────────────────
+GOAL_DISPATCH_INTERVAL = int(os.environ.get("GOAL_DISPATCH_INTERVAL", "30"))
+
 # ── Execute timeout ─────────────────────────────────────────
 # Default wait (seconds) for run_command / check_task when the caller
 # doesn't pass an explicit wait value.  None = return immediately.

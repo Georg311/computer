@@ -1411,10 +1411,143 @@ def get_ledger(goal_id: str, limit: int = 100) -> list[dict]:
     from cptr.env import DATA_DIR
     ledger = GoalLedger(Path(DATA_DIR) / "goals")
     return ledger.read_lines(goal_id, limit)
+# ── Background Dispatcher ──────────────────────────────────────
+
+
+async def goal_dispatcher_worker_loop() -> None:
+    """Background loop that polls active goals and injects follow-up messages.
+
+    Uses the existing GoalScheduler for backoff (30s → 5min) and
+    GoalAutoContinueManager for the continuation message.
+    """
+    from cptr.env import GOAL_DISPATCH_INTERVAL  # default 30
+    from cptr.socket.main import emit_to_user
+    from cptr.models import Chat
+
+    logger.info("Goal dispatcher started (poll interval: %ds)", GOAL_DISPATCH_INTERVAL)
+
+    while True:
+        try:
+            # 1. Load active goals
+            persistence = GoalPersistence()
+            goals = persistence.list_goals()
+            active_goals = [g for g in goals if g.status == GoalStatus.ACTIVE and g.auto_continue]
+
+            for goal in active_goals:
+                # 2. Check if scheduler says we should dispatch
+                scheduler = GoalScheduler(goal.id)
+                if not scheduler.should_dispatch():
+                    continue
+
+                # 3. Get the follow-up message
+                mgr = GoalAutoContinueManager(goal)
+                result = mgr.should_continue()
+
+                if not result.get("auto_continue"):
+                    scheduler.record_run()
+                    continue
+
+                followup = result.get("followup_message", "")
+                if not followup:
+                    scheduler.record_run()
+                    continue
+
+                # 4. Inject into active chat via socket
+                #    Find the chat associated with this goal
+                try:
+                    chat = await Chat.get_by_goal_id(goal.id)
+                    if chat and chat.user_id:
+                        await emit_to_user(chat.user_id, {
+                            "type": "goal_followup",
+                            "chat_id": chat.id,
+                            "goal_id": goal.id,
+                            "message": followup,
+                        })
+                        logger.info(
+                            "Injected goal followup for goal %s → user %s",
+                            goal.id, chat.user_id,
+                        )
+                except Exception as e:
+                    logger.warning("Failed to inject followup for goal %s: %s", goal.id, e)
+
+                # 5. Update scheduler backoff
+                scheduler.record_run()
+
+        except Exception as e:
+            logger.warning("Goal dispatcher loop error: %s", e)
+
+        await asyncio.sleep(GOAL_DISPATCH_INTERVAL)
+
+
+# ── Background Dispatcher ──────────────────────────────────────
+
+
+async def goal_dispatcher_worker_loop() -> None:
+    """Background loop that polls active goals and injects follow-up messages.
+
+    Uses the existing GoalScheduler for backoff (30s → 5min) and
+    GoalAutoContinueManager for the continuation message.
+    """
+    from cptr.env import GOAL_DISPATCH_INTERVAL  # default 30
+    from cptr.socket.main import emit_to_user
+    from cptr.socket.main import emit_to_user
+    logger.info("Goal dispatcher started (poll interval: %ds)", GOAL_DISPATCH_INTERVAL)
+
+    while True:
+        try:
+            # 1. Load active goals
+            persistence = GoalPersistence()
+            goals = persistence.list_goals()
+            active_goals = [g for g in goals if g.status == GoalStatus.ACTIVE and g.auto_continue]
+
+            for goal in active_goals:
+                # 2. Check if scheduler says we should dispatch
+                scheduler = GoalScheduler(goal.id)
+                if not scheduler.should_dispatch():
+                    continue
+
+                # 3. Get the follow-up message
+                mgr = GoalAutoContinueManager(goal)
+                result = mgr.should_continue()
+
+                if not result.get("auto_continue"):
+                    scheduler.record_run()
+                    continue
+
+                followup = result.get("followup_message", "")
+                if not followup:
+                    scheduler.record_run()
+                    continue
+
+                # 4. Inject into active chat via socket
+                try:
+                    await emit_to_user(
+                        goal.user_id,
+                        {
+                            "type": "goal_followup",
+                            "goal_id": goal.id,
+                            "message": followup,
+                        },
+                    )
+                    logger.info(
+                        "Injected goal followup for goal %s → user %s",
+                        goal.id, goal.user_id,
+                    )
+                except Exception as e:
+                    logger.warning("Failed to inject followup for goal %s: %s", goal.id, e)
+
+                # 5. Update scheduler backoff
+                scheduler.record_run()
+
+        except Exception as e:
+            logger.warning("Goal dispatcher loop error: %s", e)
+
+        await asyncio.sleep(GOAL_DISPATCH_INTERVAL)
 
 
 def recover_goals() -> dict[str, list]:
     """Quick recovery of corrupt goals."""
     persistence = GoalPersistence()
     manager = GoalRecoveryManager(persistence)
+    return manager.recover_all()
     return manager.recover_all()

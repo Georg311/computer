@@ -98,7 +98,14 @@ async def lifespan(app: FastAPI):
 
     app.state.bot_manager = BotManager(app)
     await app.state.bot_manager.start_all()
+    await app.state.bot_manager.start_all()
 
+    # Start goal dispatcher
+    from cptr.utils.goals import goal_dispatcher_worker_loop
+
+    app.state.goal_dispatcher_task = asyncio.create_task(goal_dispatcher_worker_loop(app))
+
+    # Start directory watcher loop
     # Start directory watcher loop
     watcher_manager.set_emit_callback(
         lambda path, snapshot, is_trigger, meta: inject_queued_message(
@@ -162,6 +169,13 @@ async def lifespan(app: FastAPI):
                 await watcher_task
         from cptr.utils.workspace_watch import stop_all_directory_watches
         await stop_all_directory_watches()
+
+        # Clean up goal dispatcher
+        goal_dispatcher_task = getattr(app.state, "goal_dispatcher_task", None)
+        if goal_dispatcher_task:
+            goal_dispatcher_task.cancel()
+            with suppress(asyncio.CancelledError):
+                await goal_dispatcher_task
 
 
 app = FastAPI(lifespan=lifespan)
