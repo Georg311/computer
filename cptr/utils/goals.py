@@ -98,6 +98,7 @@ class ConflictError(Exception):
 class GoalRecord:
     id: str  # UUID v4
     objective: str  # Free-text objective description
+    user_id: str  # User who owns this goal
     status: GoalStatus = GoalStatus.ACTIVE
     auto_continue: bool = True  # unused in cptr MVP, kept for spec compatibility
     created_at: str = ""  # ISO 8601 timestamp
@@ -1489,7 +1490,6 @@ async def goal_dispatcher_worker_loop() -> None:
     GoalAutoContinueManager for the continuation message.
     """
     from cptr.env import GOAL_DISPATCH_INTERVAL  # default 30
-    from cptr.socket.main import emit_to_user
     from cptr.socket.main import emit_to_user
     logger.info("Goal dispatcher started (poll interval: %ds)", GOAL_DISPATCH_INTERVAL)
 
