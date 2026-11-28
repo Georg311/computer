@@ -1610,7 +1610,6 @@
 				}
 			}
 		}
-		}
 
 		if (text?.startsWith('/goal-resume') && text.length > 12) {
 			try {
