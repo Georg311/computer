@@ -61,6 +61,57 @@ class TaskCreateRequest(BaseModel):
 
 # ── Core Goal Endpoints ────────────────────────────────────────
 
+
+def _generate_tasks_sync(objective: str) -> list[dict]:
+    """Generate 3-5 tasks from a goal objective using simple parsing.
+
+    Splits the objective into keyword-based tasks and returns them as dicts
+    with title and description fields suitable for Task creation.
+    """
+    # Simple keyword extraction to create actionable tasks
+    words = objective.lower().split()
+    keywords = [w for w in words if len(w) > 3 and w not in ("this", "that", "with", "from", "have", "will", "been", "been")]
+
+    if not keywords:
+        keywords = ["complete", "verify", "document"]
+
+    # Create structured tasks based on objective
+    tasks = [
+        {
+            "title": f"Plan and scope the objective",
+            "description": f"Break down the objective '{objective}' into specific, actionable steps with clear success criteria.",
+        },
+        {
+            "title": f"Implement core functionality",
+            "description": f"Execute the primary work needed to achieve '{objective}'.",
+        },
+        {
+            "title": f"Review and validate results",
+            "description": f"Verify that '{objective}' has been completed successfully and meets all requirements.",
+        },
+    ]
+
+    # Add a documentation/summary task if the objective is complex
+    if len(keywords) > 5:
+        tasks.append(
+            {
+                "title": f"Document and summarize outcomes",
+                "description": f"Create a summary of what was accomplished for '{objective}' and note any follow-up actions.",
+            }
+        )
+
+    # Add a verification step for longer objectives
+    if len(keywords) > 8:
+        tasks.append(
+            {
+                "title": f"Final quality check",
+                "description": f"Perform a final review to ensure '{objective}' is fully complete and ready for handoff.",
+            }
+        )
+
+    return tasks
+
+
 @router.post("/create")
 async def create_goal(request: Request, body: GoalCreateRequest):
     """POST /api/goal/create — Create a new goal from user description."""
@@ -68,7 +119,8 @@ async def create_goal(request: Request, body: GoalCreateRequest):
 
     state = GoalStateManager()
     state.load_all_active_goals()
-    if state.get_focused_goal():
+    focused = state.get_focused_goal()
+    if focused and focused.status == GoalStatus.ACTIVE:
         raise HTTPException(status_code=409, detail="A goal is already in progress")
 
     goal_id = str(uuid.uuid4())
@@ -84,7 +136,44 @@ async def create_goal(request: Request, body: GoalCreateRequest):
         state.persistence.save_goal_locked(draft)
     except ConflictError as e:
         raise HTTPException(status_code=409, detail=e.message)
-    return {"goal_id": goal_id, "status": "draft", "objective": body.description}
+
+    # Generate tasks synchronously and save
+    tasks = _generate_tasks_sync(draft.objective)
+    task_list = []
+    for i, task_data in enumerate(tasks):
+        task_id = str(uuid.uuid4())
+        task = Task(
+            id=task_id,
+            title=task_data["title"],
+            description=task_data.get("description", ""),
+            status=TaskStatus.PENDING,
+        )
+        task_list.append(task)
+
+    draft.task_list = task_list
+    if task_list:
+        draft.current_task_id = task_list[0].id
+    draft.updated_at = datetime.now().isoformat()
+
+    # Save updated goal with tasks
+    try:
+        state.persistence.save_goal_locked(draft)
+    except ConflictError as e:
+        raise HTTPException(status_code=409, detail=e.message)
+
+    # Set this as the focused goal
+    state.focused_goal_id = goal_id
+    state.persistence.save_state()
+    state.focused_goal_id = goal_id
+    state.persistence.save_state()
+    # Write ledger entry for goal_created
+    try:
+        state.ledger.append(goal_id, "goal_created", {"objective": draft.objective})
+    except Exception as e:
+        logger.warning("Failed to log goal_created for %s: %s", goal_id, e)
+
+    return {"goal_id": goal_id, "status": "active", "objective": body.description, "task_count": len(task_list)}
+    return {"goal_id": goal_id, "status": "active", "objective": body.description, "task_count": len(task_list)}
 
 
 @router.post("/confirm")
@@ -238,6 +327,7 @@ async def complete_goal(request: Request):
 
 # ── Task Endpoints ─────────────────────────────────────────────
 
+
 @router.post("/task/complete")
 async def complete_task_with_evidence(request: Request, body: TaskCompleteRequest):
     """POST /api/goal/task/complete — Mark a task as complete with optional evidence."""
@@ -264,7 +354,7 @@ async def complete_task_with_evidence(request: Request, body: TaskCompleteReques
 
     # T2: Log task completion event
     try:
-        state.ledger.append(goal.id, "task_completed", {"task_id": body.task_id, "title": task.title})
+        state.ledger.append(goal.id, "task_completed", {"task_id": body.task_id, "title": task.title, "evidence": body.evidence})
     except Exception as e:
         logger.warning("Failed to log task_completed for goal %s: %s", goal.id, e)
 
@@ -300,11 +390,11 @@ async def skip_task(request: Request, body: TaskCompleteRequest):
 
     state.save_all_goals()
 
-    # T2: Log task skip event (use task_completed with skip details)
+    # T2: Log task skip event
     try:
-        state.ledger.append(goal.id, "task_completed", {"task_id": body.task_id, "title": task.title, "skipped": True})
+        state.ledger.append(goal.id, "task_skipped", {"task_id": body.task_id, "title": task.title, "reason": body.evidence})
     except Exception as e:
-        logger.warning("Failed to log task_skip for goal %s: %s", goal.id, e)
+        logger.warning("Failed to log task_skipped for goal %s: %s", goal.id, e)
 
     return {
         "ok": True,
@@ -357,6 +447,7 @@ async def create_task(request: Request, body: TaskCreateRequest):
 
 
 # ── Query Endpoints ────────────────────────────────────────────
+
 
 @router.get("/all")
 async def get_all_goals(request: Request):
@@ -416,6 +507,7 @@ async def list_goals(request: Request):
 
 
 # ── pi-goal-x New Features (specific routes only) ──────────────
+
 
 @router.post("/task/track-tokens")
 async def track_tokens(request: Request):
@@ -536,6 +628,7 @@ async def recover_goals(request: Request):
 
 # ── Legacy/Deprecated Endpoints (keep for compat) ──────────────
 
+
 @router.post("/complete-task")
 async def complete_task(request: Request, body: GoalCreateRequest):
     """POST /api/goal/complete-task — Mark a task as complete.
@@ -625,6 +718,7 @@ async def complete_task_with_tokens(request: Request, body: TaskCompleteRequest)
 
 
 # ── Catch-All Routes (must be LAST — specific routes above) ─────
+
 
 @router.get("/ledger/{goal_id}")
 async def get_ledger(request: Request, goal_id: str, limit: int = Query(100)):

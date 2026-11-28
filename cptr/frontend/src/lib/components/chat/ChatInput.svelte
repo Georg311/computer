@@ -1592,15 +1592,11 @@
 	}
 
 	async function handleSubmit(presetText?: string) {
-		if (showSlashCommands) {
-			runSlashSuggestion(slashSuggestionIds[selectedSlashCommandIndex]);
-			return;
-		}
-
 		const text = presetText ?? inputText?.trim();
 
 		// Intercept goal-related slash commands and call API directly
-		if (text?.startsWith('/goal ')) {
+		// These MUST be checked before showSlashCommands to handle /goal typed + Enter
+		if (text?.startsWith('/goal ') && text.length > 6) {
 			const description = text.substring(6).trim();
 			if (description) {
 				try {
@@ -1615,7 +1611,7 @@
 			}
 		}
 
-		if (text?.startsWith('/goal-resume')) {
+		if (text?.startsWith('/goal-resume') && text.length > 12) {
 			try {
 				await resumeGoal();
 				inputText = '';

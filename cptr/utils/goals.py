@@ -588,7 +588,7 @@ class GoalLockManager:
 
 LEDGER_EVENT_TYPES = [
     # Goal lifecycle
-    "goal_created", "task_completed", "goal_paused", "goal_resumed",
+    "goal_created", "task_completed", "task_skipped", "goal_paused", "goal_resumed",
     "goal_complete", "goal_deleted", "audit_approved", "audit_rejected",
     "budget_limited",
     # Revision / optimistic locking (T0)
@@ -1154,7 +1154,7 @@ Respond with JSON only (no markdown): {"approved": true/false, "report": "detail
 
 LEDGER_EVENT_TYPES = [
     # Goal lifecycle
-    "goal_created", "task_completed", "goal_paused", "goal_resumed",
+    "goal_created", "task_completed", "task_skipped", "goal_paused", "goal_resumed",
     "goal_complete", "goal_deleted", "audit_approved", "audit_rejected",
     "budget_limited",
     # Revision / optimistic locking (T0)
