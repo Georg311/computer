@@ -1596,8 +1596,8 @@
 
 		// Intercept goal-related slash commands and call API directly
 		// These MUST be checked before showSlashCommands to handle /goal typed + Enter
-		if (text?.startsWith('/goal ') && text.length > 6) {
-			const description = text.substring(6).trim();
+		if (text?.startsWith('/goal ') || text?.startsWith('/goal/')) {
+			const description = text.substring(5).replace(/^[/ ]+/, '').trim();
 			if (description) {
 				try {
 					await createGoal(description);
@@ -1609,6 +1609,7 @@
 					toast.error('Failed to create goal');
 				}
 			}
+		}
 		}
 
 		if (text?.startsWith('/goal-resume') && text.length > 12) {
