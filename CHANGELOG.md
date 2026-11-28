@@ -1,7 +1,16 @@
-## [0.9.21.61] - 2026-11-28
+## [0.9.21.62] - 2026-11-28
+
+### Fixed
+- 🐛 **Goal System — save_state() AttributeError behoben.** `GoalPersistence` hat keine `save_state()` Methode, sondern `save_all_goals()`. Ersetzt in `routers/goal.py` create_handler (Zeilen 166/170). Verhinderte 500-Fehler bei Goal-Erstellung.
+- 🐛 **Goal Slash Command — handleSubmit interceptor fix.** `text?.startsWith('/goal')` war zu allgemein und fing `/goal-resume` etc. ab. Jetzt präzise: `text?.startsWith('/goal ') || text?.startsWith('/goal/')`.
+- 🐛 **ProseMirror Token Edge Case.** `/goal` wurde als Special-Node gerendert — Tippen danach ergab `/goal/test` statt `/goal test`. Frontend-Build rebuildet und deployed.
 
 ### Added
-- 🎨 **Goal Slash Commands — UI Integration.** Neue Goal-Slash-Commands `/goal-pause`, `/goal-complete`, `/goal-list` sind jetzt im Chat Input Dropdown sichtbar und klickbar. Icons: ⏸ Pause, ✓ Checkmark, ☰ List. i18n-Einträge für alle 10 Sprachen (en, de, es, fr, ja, ko, pt-BR, ru, zh-CN, zh-TW).
+- 🧠 **Goal System — E2E Browser Testing.** Alle Goal-Slash-Commands (`/goal`, `/goal-resume`, `/goal-pause`, `/goal-list`) browser-basiert verifiziert. API-Endpunkte: `POST /api/goal/create`, `POST /api/goal/resume`, `POST /api/goal/pause`, `GET /api/goal/all`, `GET /api/goal/active`, `POST /api/goal/complete`, `POST /api/goal/task/complete`.
+
+---
+
+voieh
 
 ---
 ## [0.9.21.60] - 2026-11-27
