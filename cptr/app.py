@@ -102,7 +102,7 @@ async def lifespan(app: FastAPI):
     # Start goal dispatcher
     from cptr.utils.goals import goal_dispatcher_worker_loop
 
-    app.state.goal_dispatcher_task = asyncio.create_task(goal_dispatcher_worker_loop(app))
+    app.state.goal_dispatcher_task = asyncio.create_task(goal_dispatcher_worker_loop())
     # Start directory watcher loop
     watcher_manager.set_emit_callback(
         lambda path, snapshot, is_trigger, meta: inject_queued_message(
