@@ -234,8 +234,8 @@ def _find_tail_start(messages: list[dict], target_tokens: int) -> int:
         msg_tokens = estimate_messages_tokens([messages[i]])
         estimated += msg_tokens
         if estimated >= target_tokens:
-            return max(i + 1, 2)  # keep at least 2 messages
-    return len(messages)
+            return i
+    return 0  # entire history fits in the tail budget — nothing to drop
 
 
 def build_context_usage(tokens: int, *, threshold: int | None = None) -> dict:
