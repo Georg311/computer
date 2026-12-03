@@ -77,8 +77,10 @@ def should_compact(
     compact_mode = _get_compact_mode()
 
     if compact_mode == "rolling":
+        # Rolling mode: percent-of-window trigger — the caller's absolute
+        # compact threshold is a classic-mode parameter, not a window.
         return should_compact_rolling(
-            messages, system_prompt, last_usage, new_messages_since, resolved_threshold
+            messages, system_prompt, last_usage, new_messages_since
         )
 
     # Classic mode (existing behaviour)
@@ -111,7 +113,11 @@ def should_compact_rolling(
     recent messages to stay verbatim.
     """
     reserve = _tail_keep_tokens()  # default 20_000, same as Pi's keepRecentTokens
-    resolved_threshold = threshold or _get_context_window()
+    window = threshold or _get_context_window()
+    percent = _get_percent_threshold()
+
+    # Trigger: usage exceeds percent% of the context window, minus tail reserve
+    budget = int(window * percent / 100) - reserve
 
     last_usage = normalize_usage(last_usage)
     if last_usage and last_usage.get("input_tokens"):
@@ -119,10 +125,10 @@ def should_compact_rolling(
         if new_messages_since > 0:
             new_msgs = messages[-new_messages_since:]
             base += estimate_messages_tokens(new_msgs)
-        return base > (resolved_threshold - reserve)
+        return base > budget
 
     total = estimate_tokens(system_prompt) + estimate_messages_tokens(messages)
-    return total > (resolved_threshold - reserve)
+    return total > budget
 
 
 def _get_compact_mode() -> str:
@@ -142,18 +148,31 @@ def _get_compact_mode() -> str:
     return CHAT_COMPACT_MODE
 
 
+def _load_chat_models_config() -> dict:
+    """Load chat.models from config.toml (app_config section, JSON-decoded)."""
+    try:
+        import json
+
+        from cptr.utils.config import load_config
+
+        config = load_config()
+        raw = config.get("app_config", {}).get("chat.models")
+        if isinstance(raw, str):
+            raw = json.loads(raw)
+        if isinstance(raw, dict):
+            return raw
+    except Exception:
+        pass
+    return {}
+
+
 def _get_context_window() -> int:
-    """Return the effective context window / compact threshold.
+    """Return the effective context window.
 
     Falls back to *compact_token_threshold* when no explicit
     ``context_window`` is configured (which is the usual case).
     """
-    try:
-        from cptr.models import Config
-
-        chat_models_config = Config.get_sync("chat.models") or {}
-    except Exception:
-        return _get_threshold()
+    chat_models_config = _load_chat_models_config()
 
     for key, val in chat_models_config.items():
         if isinstance(val, dict) and "params" in val:
@@ -169,10 +188,8 @@ def _get_percent_threshold() -> int:
         from cptr.utils.config import load_config
 
         config = load_config()
-        # TOML-Parser nested dict: config["app_config"]["chat"]["compact_percent_threshold"]
-        val = (config.get("app_config", {})
-                     .get("chat", {})
-                     .get("compact_percent_threshold"))
+        # Admin UI saves to [app_config] with dotted keys
+        val = config.get("app_config", {}).get("chat.compact_percent_threshold")
         if val is not None:
             return min(95, max(10, int(val)))
         # Fallback: flat section [chat] compact_percent_threshold
