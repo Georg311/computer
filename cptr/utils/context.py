@@ -113,7 +113,9 @@ def should_compact_rolling(
     recent messages to stay verbatim.
     """
     reserve = _tail_keep_tokens()  # default 20_000, same as Pi's keepRecentTokens
-    window = threshold or _get_context_window()
+    # The absolute compact threshold from the caller is a classic-mode parameter;
+    # rolling mode always resolves the model context window from config.
+    window = _get_context_window()
     percent = _get_percent_threshold()
 
     # Trigger: usage exceeds percent% of the context window, minus tail reserve
