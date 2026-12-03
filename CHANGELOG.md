@@ -1,3 +1,12 @@
+## [0.9.21.63] - 2026-11-28
+
+### Fixed
+- 🐛 **Context — Rolling Tail Keep.** `CHAT_COMPACT_KEEP_RECENT_TOKENS` hat bisher alle Messages nach dem Schwellenwert komplett gelöscht. Fix: Die letzten N Tokens (default 20.000) bleiben jetzt verbatim erhalten — keine Messages mehr gelöscht, Kontext bleibt vollständig.
+- 🐛 **Context — Rolling Threshold Ignoriert.** Classic threshold war in rolling mode aktiv und hat vorzeitig compaction getriggert. Fix: Rolling mode ignoriert jetzt classic threshold komplett und nutzt stattdessen `context_window * percent_threshold` für die window resolution.
+- 🐛 **Compaction — Rolling Window Resolution.** Rolling mode hat `context_window` nicht korrekt als Basis für den prozentualen Schwellenwert verwendet. Fix: `percent_threshold` (default 50%) wird jetzt als `% des context_window` ausgewertet.
+
+---
+
 ## [0.9.21.62] - 2026-11-28
 
 ### Fixed
