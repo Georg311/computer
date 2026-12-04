@@ -134,11 +134,30 @@ def save_config(config: dict):
                 elif isinstance(v, list):
                     items = ", ".join(f'"{i}"' if isinstance(i, str) else str(i) for i in v)
                     lines.append(f"{key_str} = [{items}]")
+                elif isinstance(v, dict):
+                    # Nested dict → TOML inline table: key = {inner = value, ...}
+                    parts = []
+                    for sk, sv in v.items():
+                        sub_key = f'"{sk}"' if "." in sk else sk
+                        if isinstance(sv, str):
+                            escaped = sv.replace("\\", "\\\\").replace('"', '\\"')
+                            parts.append(f'{sub_key} = "{escaped}"')
+                        elif isinstance(sv, bool):
+                            parts.append(f'{sub_key} = {"true" if sv else "false"}')
+                        elif isinstance(sv, (int, float)):
+                            parts.append(f'{sub_key} = {sv}')
+                        elif isinstance(sv, list):
+                            items = ", ".join(f'"{i}"' if isinstance(i, str) else str(i) for i in sv)
+                            parts.append(f'{sub_key} = [{items}]')
+                        else:
+                            parts.append(f'{sub_key} = {sv}')
+                    lines.append(f'{key_str} = {{{", ".join(parts)}}}')
                 else:
                     lines.append(f"{key_str} = {v}")
             lines.append("")
     CONFIG_FILE.write_text("\n".join(lines))
     _config_cache = config
+
 
 
 def invalidate_config_cache():
