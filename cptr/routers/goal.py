@@ -59,6 +59,13 @@ class TaskCreateRequest(BaseModel):
     description: str = ""
 
 
+class GoalTweakRequest(BaseModel):
+    objective: str | None = None
+    token_budget: int | None = None
+    sisyphus_mode: bool | None = None
+    verification_contract: str | None = None
+
+
 # ── Core Goal Endpoints ────────────────────────────────────────
 
 
@@ -909,3 +916,59 @@ async def delete_goal(request: Request, goal_id: str):
     state.persistence.delete_goal(goal_id)
 
     return {"ok": True, "deleted": goal_id}
+
+
+# ── Goal Tweak (pi-goal-x parity) ──────────────────────────────
+
+
+@router.post("/{goal_id}/tweak")
+async def tweak_goal(request: Request, goal_id: str, body: GoalTweakRequest):
+    """POST /api/goal/{goal_id}/tweak — Revise objective / budget / mode."""
+    _get_user(request)
+
+    state = GoalStateManager()
+    state.load_all_active_goals()
+
+    if goal_id not in state.goals_by_id:
+        raise HTTPException(status_code=404, detail="Goal not found")
+
+    goal = state.goals_by_id[goal_id]
+
+    changes = {}
+    if body.objective is not None and body.objective.strip() and body.objective != goal.objective:
+        changes["objective"] = body.objective.strip()
+    if body.token_budget is not None and body.token_budget != goal.token_budget:
+        if body.token_budget < 0:
+            raise HTTPException(status_code=400, detail="token_budget must be >= 0")
+        changes["token_budget"] = body.token_budget
+    if body.sisyphus_mode is not None and body.sisyphus_mode != goal.sisyphus_mode:
+        changes["sisyphus_mode"] = body.sisyphus_mode
+    if body.verification_contract is not None and body.verification_contract != goal.verification_contract:
+        changes["verification_contract"] = body.verification_contract
+
+    if not changes:
+        return {"ok": True, "message": "No changes requested", "revision": goal.revision}
+
+    old = {k: getattr(goal, k) for k in changes}
+    for k, v in changes.items():
+        setattr(goal, k, v)
+    goal.updated_at = datetime.now().isoformat()
+    goal.revision += 1
+
+    try:
+        state.save_all_goals()
+    except ConflictError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+
+    state.ledger.append(goal.id, "goal_tweaked", {"changes": changes, "old": old})
+
+    # Evict from focused snapshot so next read sees fresh state
+    import cptr.utils.goals as _m
+    _m._pool_cache[goal.id] = goal
+    if _m._snapshot_focused == goal.id:
+        try:
+            _m._pool_cache[goal.id] = goal
+        except Exception:
+            pass
+
+    return {"ok": True, "revision": goal.revision, "changes": changes, "objective": goal.objective, "token_budget": goal.token_budget}
