@@ -1085,7 +1085,7 @@ async def audit_goal(goal_id: str) -> dict[str, Any]:
     This is equivalent to pi-goal-x's createAgentSession approach,
     but implemented as a standalone API request with no main agent context.
     """
-    from cptr.utils.runtime import Runtime
+    from cptr.utils.ai import generate_text
 
     persistence = GoalPersistence()
     goal = persistence.load_goal(goal_id)
@@ -1112,25 +1112,26 @@ Does the evidence support that the objective is fully met?
 Respond with JSON only (no markdown): {"approved": true/false, "report": "detailed feedback"}"""
 
     try:
-        runtime = Runtime()
-
         # Use the configured auditor model, or fall back to default
         auditor_model = "llama-3.1-8b"  # Could be configurable later
 
-        response = await asyncio.wait_for(
-            runtime.chat(
-                [
-                    {"role": "system", "content": AUDITOR_SYSTEM_PROMPT},
-                    {"role": "user", "content": audit_prompt},
-                ],
-                model=auditor_model,
-                temperature=0.1,  # Low temp for consistency
+        content = await asyncio.wait_for(
+            generate_text(
+                None,
+                model_id=auditor_model,
+                messages=[{"role": "user", "content": audit_prompt}],
+                system=AUDITOR_SYSTEM_PROMPT,
+                max_tokens=500,
+                timeout_seconds=30.0,
             ),
-            timeout=30.0,
+            timeout=35.0,
         )
 
+        if not content:
+            return {"approved": False, "report": "Auditor returned empty response"}
+
         # Parse JSON response (strip markdown code fences if present)
-        content = response.choices[0].message.content.strip()
+        content = content.strip()
         json_match = re.search(r"\{[^{}]+\}", content, re.DOTALL)
         if json_match:
             result = json.loads(json_match.group())
@@ -1138,12 +1139,21 @@ Respond with JSON only (no markdown): {"approved": true/false, "report": "detail
             result = {"approved": False, "report": f"Failed to parse response: {content}"}
 
         # Update goal status based on audit result
+        ledger = GoalLedger(persistence.goal_dir)
         if result.get("approved"):
             goal.status = GoalStatus.COMPLETE
             persistence.archive_goal(goal_id)
+            try:
+                ledger.append(goal_id, "audit_approved", {"report": result.get("report", "")})
+            except Exception as e:
+                logger.warning("Failed to log audit_approved for %s: %s", goal_id, e)
         else:
             goal.pause_reason = f"Audit rejected: {result.get('report', '')}"
             persistence.save_goal(goal)
+            try:
+                ledger.append(goal_id, "audit_rejected", {"report": result.get("report", "")})
+            except Exception as e:
+                logger.warning("Failed to log audit_rejected for %s: %s", goal_id, e)
 
         return {"ok": True, **result}
 
