@@ -544,6 +544,8 @@
   "models.defaultModel": "Default model",
   "models.defaultModelNone": "None (use first available)",
   "models.defaultModelHint": "Pre-selected model for new chats and gateway requests.",
+  "models.auditorModel": "Auditor model",
+  "models.auditorModelHint": "Model used for the Goal completion auditor. Empty = fall back to default model.",
   "models.defaults": "Defaults",
   "models.noDefaults": "No global defaults",
   "models.noParams": "No parameters",

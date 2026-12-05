@@ -48,6 +48,9 @@
 	// Default model
 	let defaultModelId = $state('');
 
+	// Auditor model (Goal completion audit)
+	let auditorModelId = $state('');
+
 	const TEMPLATE_VARIABLES = [
 		{ name: 'CPTR_CONTEXT', desc: 'Runtime, machine, workspace, and tool context' },
 		{ name: 'RUNTIME_ENV', desc: 'Runtime environment (host or container)' },
@@ -257,6 +260,8 @@ Files:
 			const adminCfg = await getAdminConfig();
 			defaultModelId =
 				typeof adminCfg['chat.default_model'] === 'string' ? adminCfg['chat.default_model'] : '';
+			auditorModelId =
+				typeof adminCfg['goal.auditor_model'] === 'string' ? adminCfg['goal.auditor_model'] : '';
 		} catch {}
 	});
 
@@ -344,7 +349,7 @@ Files:
 			globalDirty = false;
 			models.forEach((m) => (m.dirty = false));
 
-			await updateConfig({ 'chat.default_model': defaultModelId });
+			await updateConfig({ 'chat.default_model': defaultModelId, 'goal.auditor_model': auditorModelId });
 
 			toast.success($t('settings.saved'));
 		} catch {

@@ -452,6 +452,8 @@
   "models.defaultModel": "Standardmodell",
   "models.defaultModelNone": "Keines (erstes verfügbares verwenden)",
   "models.defaultModelHint": "Vorausgewähltes Modell für neue Chats und Gateway-Anfragen.",
+  "models.auditorModel": "Auditor-Modell",
+  "models.auditorModelHint": "Modell für den Goal-Completion-Auditor. Leer = Fallback auf Standardmodell.",
   "models.defaults": "Standardwerte",
   "models.noDefaults": "Keine globalen Standardwerte",
   "models.noParams": "Keine Parameter",
