@@ -1451,9 +1451,17 @@ async def goal_dispatcher_worker_loop() -> None:
                 if not scheduler.should_dispatch(goal.id):
                     continue
 
-                # 3. Get the follow-up message
-                mgr = GoalAutoContinueManager(goal)
-                result = mgr.should_continue()
+                # 3. Build the follow-up message directly (no manager state — we're per-goal)
+                pending_tasks = [t for t in goal.task_list if t.status == TaskStatus.PENDING]
+                if not pending_tasks:
+                    scheduler.record_run(goal.id)
+                    continue
+                next_task = pending_tasks[0]
+                result = {
+                    "auto_continue": True,
+                    "next_task_id": next_task.id,
+                    "followup_message": f"[GOAL CONTINUATION] Goal: {goal.objective}\nNext task: {next_task.title}",
+                }
 
                 if not result.get("auto_continue"):
                     scheduler.record_run(goal.id)
