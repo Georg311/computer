@@ -77,10 +77,11 @@ def should_compact(
     compact_mode = _get_compact_mode()
 
     if compact_mode == "rolling":
-        # Rolling mode: percent-of-window trigger — the caller's absolute
-        # compact threshold is a classic-mode parameter, not a window.
+        # Rolling mode: Pi-style trigger — compact just before the limit
+        # (window - reserve), using the model's compact threshold as window.
         return should_compact_rolling(
-            messages, system_prompt, last_usage, new_messages_since
+            messages, system_prompt, last_usage, new_messages_since,
+            threshold=resolved_threshold,
         )
 
     # Classic mode (existing behaviour)
@@ -113,13 +114,12 @@ def should_compact_rolling(
     recent messages to stay verbatim.
     """
     reserve = _tail_keep_tokens()  # default 20_000, same as Pi's keepRecentTokens
-    # The absolute compact threshold from the caller is a classic-mode parameter;
-    # rolling mode always resolves the model context window from config.
-    window = _get_context_window()
-    percent = _get_percent_threshold()
-
-    # Trigger: usage exceeds percent% of the context window, minus tail reserve
-    budget = int(window * percent / 100) - reserve
+    # Use the caller's resolved threshold (model-specific) as the window.
+    # If not provided, fall back to the legacy resolver (explicit context_window
+    # in chat.models or compact_token_threshold).
+    window = threshold if threshold and threshold > 0 else _get_context_window()
+    # Pi's approach: compact when usage exceeds window - reserve
+    budget = int(window - reserve)
 
     last_usage = normalize_usage(last_usage)
     if last_usage and last_usage.get("input_tokens"):
