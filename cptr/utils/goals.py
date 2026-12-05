@@ -1131,12 +1131,11 @@ Respond with JSON only (no markdown): {{"approved": true/false, "report": "detai
         if not content:
             return {"approved": False, "report": "Auditor returned empty response"}
 
-        # Parse JSON response (strip markdown code fences if present)
+        # Parse JSON response (use the generous extractor from json_parser)
+        from cptr.utils.json_parser import extract_json
         content = content.strip()
-        json_match = re.search(r"\{[^{}]+\}", content, re.DOTALL)
-        if json_match:
-            result = json.loads(json_match.group())
-        else:
+        result = extract_json(content)
+        if not isinstance(result, dict):
             result = {"approved": False, "report": f"Failed to parse response: {content}"}
 
         # Update goal status based on audit result
