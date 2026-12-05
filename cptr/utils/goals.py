@@ -1447,8 +1447,8 @@ async def goal_dispatcher_worker_loop() -> None:
 
             for goal in active_goals:
                 # 2. Check if scheduler says we should dispatch
-                scheduler = GoalScheduler(goal.id)
-                if not scheduler.should_dispatch():
+                scheduler = GoalScheduler(Path(DATA_DIR) / "goals")
+                if not scheduler.should_dispatch(goal.id):
                     continue
 
                 # 3. Get the follow-up message
@@ -1456,12 +1456,12 @@ async def goal_dispatcher_worker_loop() -> None:
                 result = mgr.should_continue()
 
                 if not result.get("auto_continue"):
-                    scheduler.record_run()
+                    scheduler.record_run(goal.id)
                     continue
 
                 followup = result.get("followup_message", "")
                 if not followup:
-                    scheduler.record_run()
+                    scheduler.record_run(goal.id)
                     continue
 
                 # 4. Inject into active chat via socket
@@ -1482,7 +1482,7 @@ async def goal_dispatcher_worker_loop() -> None:
                     logger.warning("Failed to inject followup for goal %s: %s", goal.id, e)
 
                 # 5. Update scheduler backoff
-                scheduler.record_run()
+                scheduler.record_run(goal.id)
 
         except Exception as e:
             logger.warning("Goal dispatcher loop error: %s", e)
