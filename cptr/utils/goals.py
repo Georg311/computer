@@ -1142,7 +1142,23 @@ Respond with JSON only (no markdown): {{"approved": true/false, "report": "detai
         ledger = GoalLedger(persistence.goal_dir)
         if result.get("approved"):
             goal.status = GoalStatus.COMPLETE
+            goal.completed_at = datetime.now().isoformat()
+            # Evict the goal from the in-memory pool caches before archival
+            # (save_all_goals is intentionally skipped here; we mutate the
+            # record in-memory to match what the archived file holds).
+            import cptr.utils.goals as _self_mod
+            _self_mod._pool_cache.pop(goal_id, None)
+            if _self_mod._snapshot_focused == goal_id:
+                _self_mod._snapshot_focused = None
             persistence.archive_goal(goal_id)
+            # Persist the final active pool (minus the archived goal) so
+            # load_all_active_goals() / list stay consistent.
+            try:
+                import cptr.utils.goals as _m
+                active_pool = {gid: g for gid, g in _m._pool_cache.items() if g.status != GoalStatus.COMPLETE}
+                persistence.save_pool_snapshot_data(active_pool, _m._snapshot_focused)
+            except Exception as e:
+                logger.warning("Failed to persist pool snapshot after audit for %s: %s", goal_id, e)
             try:
                 ledger.append(goal_id, "audit_approved", {"report": result.get("report", "")})
             except Exception as e:
