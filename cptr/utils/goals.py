@@ -98,7 +98,7 @@ class ConflictError(Exception):
 class GoalRecord:
     id: str  # UUID v4
     objective: str  # Free-text objective description
-    user_id: str  # User who owns this goal
+    user_id: str = ""  # User who owns this goal
     status: GoalStatus = GoalStatus.ACTIVE
     auto_continue: bool = True  # unused in cptr MVP, kept for spec compatibility
     created_at: str = ""  # ISO 8601 timestamp
@@ -129,6 +129,7 @@ class GoalRecord:
         record = cls(
             id=data.get("id", ""),
             objective=data.get("objective", ""),
+            user_id=data.get("user_id", ""),
             status=GoalStatus(data.get("status", GoalStatus.ACTIVE.value)),
             auto_continue=data.get("auto_continue", True),
             created_at=data.get("created_at", ""),
@@ -151,6 +152,7 @@ class GoalRecord:
             "version": 1,
             "id": self.id,
             "objective": self.objective,
+            "user_id": self.user_id,
             "status": self.status.value,
             "auto_continue": self.auto_continue,
             "created_at": self.created_at,

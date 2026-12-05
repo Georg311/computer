@@ -127,6 +127,7 @@ async def create_goal(request: Request, body: GoalCreateRequest):
     draft = GoalRecord(
         id=goal_id,
         objective=body.description.strip(),
+        user_id=_get_user(request),
         status=GoalStatus.ACTIVE,
         auto_continue=False,
         sisyphus_mode=False,
@@ -164,14 +165,11 @@ async def create_goal(request: Request, body: GoalCreateRequest):
     # Set this as the focused goal
     state.focused_goal_id = goal_id
     state.save_all_goals()
-    state.focused_goal_id = goal_id
-    state.save_all_goals()
     try:
         state.ledger.append(goal_id, "goal_created", {"objective": draft.objective})
     except Exception as e:
         logger.warning("Failed to log goal_created for %s: %s", goal_id, e)
 
-    return {"goal_id": goal_id, "status": "active", "objective": body.description, "task_count": len(task_list)}
     return {"goal_id": goal_id, "status": "active", "objective": body.description, "task_count": len(task_list)}
 
 
