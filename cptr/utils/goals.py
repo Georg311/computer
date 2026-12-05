@@ -1112,8 +1112,9 @@ Does the evidence support that the objective is fully met?
 Respond with JSON only (no markdown): {{"approved": true/false, "report": "detailed feedback"}}"""
 
     try:
-        # Use the configured auditor model, or fall back to default
-        auditor_model = "llama-3.1-8b"  # Could be configurable later
+        # Use default model (None inherits active/default) — auditor_model is
+        # unused elsewhere and doesn't resolve to a known target.
+        auditor_model = None
 
         content = await asyncio.wait_for(
             generate_text(
