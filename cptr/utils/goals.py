@@ -1112,9 +1112,9 @@ Does the evidence support that the objective is fully met?
 Respond with JSON only (no markdown): {{"approved": true/false, "report": "detailed feedback"}}"""
 
     try:
-        # Use default model (None inherits active/default) — auditor_model is
-        # unused elsewhere and doesn't resolve to a known target.
-        auditor_model = None
+        # Default: the model set as default in Settings > Models (chat.default_model)
+        from cptr.models import Config
+        auditor_model = await Config.get("chat.default_model") or None
 
         content = await asyncio.wait_for(
             generate_text(
