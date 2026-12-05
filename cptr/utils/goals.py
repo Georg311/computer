@@ -1109,7 +1109,7 @@ Completed Tasks and Evidence:
 {task_evidence}
 
 Does the evidence support that the objective is fully met?
-Respond with JSON only (no markdown): {"approved": true/false, "report": "detailed feedback"}"""
+Respond with JSON only (no markdown): {{"approved": true/false, "report": "detailed feedback"}}"""
 
     try:
         # Use the configured auditor model, or fall back to default
