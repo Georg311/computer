@@ -885,6 +885,12 @@ async def get_goal(request: Request, goal_id: str):
         "status": goal.status.value,
         "current_task_id": goal.current_task_id,
         "revision": goal.revision,
+        "token_budget": goal.token_budget,
+        "token_usage": goal.token_usage,
+        "sisyphus_mode": goal.sisyphus_mode,
+        "verification_contract": goal.verification_contract,
+        "created_at": goal.created_at,
+        "updated_at": goal.updated_at,
         "task_list": [
             {
                 "id": t.id,
