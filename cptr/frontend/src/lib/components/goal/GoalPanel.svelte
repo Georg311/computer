@@ -40,10 +40,10 @@
 	let error = $state<string | null>(null);
 
 	// Expanded goals (by id) — show task list for each
-	const expandedGoals = $state(new Set<string>());
+	let expandedGoals = $state<string[]>([]);
 
 	// Tab selection per goal_id: 'tasks' | 'ledger' | 'budget' | 'audit'
-	const activeTab = new Map<string, string>();
+	let activeTab = $state<Record<string, string>>({});
 
 	// Ledger loading state
 	let ledgerLoading = $state(false);
@@ -140,16 +140,16 @@
 	}
 
 	function toggleExpand(goalId: string) {
-		if (expandedGoals.has(goalId)) {
-			expandedGoals.delete(goalId);
+		if (expandedGoals.includes(goalId)) {
+			expandedGoals = expandedGoals.filter((id) => id !== goalId);
 		} else {
-			expandedGoals.add(goalId);
+			expandedGoals = [...expandedGoals, goalId];
 		}
-		activeTab.set(goalId, activeTab.get(goalId) || 'tasks'); // default to tasks tab
+		if (!activeTab[goalId]) activeTab = { ...activeTab, [goalId]: 'tasks' };
 	}
 
 	function switchTab(goalId: string, tab: string) {
-		activeTab.set(goalId, tab);
+		activeTab = { ...activeTab, [goalId]: tab };
 		if (tab === 'ledger' && goalId === state?.id) loadLedgerForActive();
 		if (tab === 'budget' && goalId === state?.id) loadBudgetForActive();
 		if (tab === 'audit' && goalId === state?.id) runAuditForActive(goalId);
@@ -218,7 +218,7 @@
 	async function handleFocusGoal(goalId: string) {
 		try {
 			await focusGoal(goalId);
-			if (!expandedGoals.has(goalId)) {
+			if (!expandedGoals.includes(goalId)) {
 				toggleExpand(goalId);
 			}
 		} catch (e) {
@@ -435,22 +435,22 @@
 	<div class="header" onclick={() => toggleExpand(state.id)} role="button" tabindex="0" aria-label="Toggle goal details">
 		<span class="status-dot {state.status}" title={state.status}></span>
 		<span class="objective truncate">{state.objective}</span>
-		<button class="collapse-btn" type="button" onclick={(e) => { e.stopPropagation(); toggleExpand(state.id); }} aria-label={expandedGoals.has(state.id) ? 'Collapse' : 'Expand'}>
-			<Icon name={expandedGoals.has(state.id) ? 'chevron-up' : 'chevron-down'} size={12} />
+		<button class="collapse-btn" type="button" onclick={(e) => { e.stopPropagation(); toggleExpand(state.id); }} aria-label={expandedGoals.includes(state.id) ? 'Collapse' : 'Expand'}>
+			<Icon name={expandedGoals.includes(state.id) ? 'chevron-up' : 'chevron-down'} size={12} />
 		</button>
 	</div>
 
-	{#if expandedGoals.has(state.id)}
+	{#if expandedGoals.includes(state.id)}
 		<!-- Tabs: Tasks | Ledger | Budget -->
 		<div class="goal-tabs">
-			<button class="tab {activeTab.get(state.id) === 'tasks' ? 'active' : ''}" onclick={() => switchTab(state.id, 'tasks')}>📋 Tasks</button>
-			<button class="tab {activeTab.get(state.id) === 'ledger' ? 'active' : ''}" onclick={() => switchTab(state.id, 'ledger')}>📒 Ledger</button>
-			<button class="tab {activeTab.get(state.id) === 'budget' ? 'active' : ''}" onclick={() => switchTab(state.id, 'budget')} title={state.token_budget ? `Budget: ${formatBudget(state.token_budget)}` : 'No budget set'}>💰 Budget</button>
-			<button class="tab {activeTab.get(state.id) === 'tweak' ? 'active' : ''}" onclick={() => { switchTab(state.id, 'tweak'); openTweak(); }} title="Tweak objective / budget / modes">🛠 Tweak</button>
+			<button class="tab {activeTab[state.id] === 'tasks' ? 'active' : ''}" onclick={() => switchTab(state.id, 'tasks')}>📋 Tasks</button>
+			<button class="tab {activeTab[state.id] === 'ledger' ? 'active' : ''}" onclick={() => switchTab(state.id, 'ledger')}>📒 Ledger</button>
+			<button class="tab {activeTab[state.id] === 'budget' ? 'active' : ''}" onclick={() => switchTab(state.id, 'budget')} title={state.token_budget ? `Budget: ${formatBudget(state.token_budget)}` : 'No budget set'}>💰 Budget</button>
+			<button class="tab {activeTab[state.id] === 'tweak' ? 'active' : ''}" onclick={() => { switchTab(state.id, 'tweak'); openTweak(); }} title="Tweak objective / budget / modes">🛠 Tweak</button>
 		</div>
 
 		<!-- Tasks Tab -->
-		{#if activeTab.get(state.id) === 'tasks'}
+		{#if activeTab[state.id] === 'tasks'}
 			<div class="tab-content">
 				<!-- Progress -->
 				<div class="progress">
@@ -491,7 +491,7 @@
 				<!-- Quick Actions -->
 				<div class="quick-actions">
 					<button type="button" class="action-btn" onclick={() => runAuditForActive(state.id)} title="Run completion audit">📋 Audit</button>
-					{#if auditResult && (activeTab.get(state.id) === 'audit')}
+					{#if auditResult && (activeTab[state.id] === 'audit')}
 						<div class="audit-result {auditResult.is_complete ? 'ok' : ''}">
 							<strong>Audit Result:</strong> {auditResult.message}
 							{#if auditResult.is_complete}
@@ -503,7 +503,7 @@
 			</div>
 
 		<!-- Ledger Tab -->
-		{:else if activeTab.get(state.id) === 'ledger'}
+		{:else if activeTab[state.id] === 'ledger'}
 			<div class="tab-content">
 				{#if ledgerLoading}
 					<p class="loading">Loading ledger...</p>
@@ -523,7 +523,7 @@
 			</div>
 
 		<!-- Budget Tab -->
-		{:else if activeTab.get(state.id) === 'budget'}
+		{:else if activeTab[state.id] === 'budget'}
 			<div class="tab-content">
 				{#if budgetStatus}
 					<div class="budget-info">
@@ -547,7 +547,7 @@
 					<p class="empty">No budget data available.</p>
 				{/if}
 			</div>
-		{:else if activeTab.get(state.id) === 'tweak'}
+		{:else if activeTab[state.id] === 'tweak'}
 			<div class="tab-content">
 				<div class="tweak-form">
 					<label>Objective
@@ -587,12 +587,12 @@
 		<div class="goal-card {goal.status}" onclick={() => toggleExpand(goal.id)}>
 			<span class="status-dot" style="background-color: {statusDotColor(goal.status)}" title={statusLabel(goal.status)}></span>
 			<span class="objective truncate">{goal.objective}</span>
-			<button class="collapse-btn" type="button" onclick={(e) => { e.stopPropagation(); toggleExpand(goal.id); }} aria-label={expandedGoals.has(goal.id) ? 'Collapse' : 'Expand'}>
-				<Icon name={expandedGoals.has(goal.id) ? 'chevron-up' : 'chevron-down'} size={10} />
+			<button class="collapse-btn" type="button" onclick={(e) => { e.stopPropagation(); toggleExpand(goal.id); }} aria-label={expandedGoals.includes(goal.id) ? 'Collapse' : 'Expand'}>
+				<Icon name={expandedGoals.includes(goal.id) ? 'chevron-up' : 'chevron-down'} size={10} />
 			</button>
 		</div>
 
-		{#if expandedGoals.has(goal.id)}
+		{#if expandedGoals.includes(goal.id)}
 			<div class="goal-card-expanded">
 				<!-- Progress -->
 				<div class="progress">
