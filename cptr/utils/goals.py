@@ -834,6 +834,7 @@ class GoalScheduler:
 
 _pool_cache: dict[str, GoalRecord] = {}
 _snapshot_focused: Optional[str] = None
+_unfocus_explicit: bool = False
 
 
 # ── State Manager ──────────────────────────────────────────────
@@ -865,7 +866,7 @@ class GoalStateManager:
           2. Snapshot file (two IO ops)
           3. Full directory scan
         """
-        global _pool_cache, _snapshot_focused
+        global _pool_cache, _snapshot_focused, _unfocus_explicit
 
         if not self._verify_pool(_pool_cache):
             snap_pool, snap_focus = self.persistence.load_pool_snapshot_data()
@@ -891,8 +892,9 @@ class GoalStateManager:
         if not self.focused_goal_id and _snapshot_focused and _snapshot_focused in self.goals_by_id:
             self.focused_goal_id = _snapshot_focused
 
-        # Auto-select first active regular (non-Sisyphus) goal as focused
-        if not self.focused_goal_id and self.goals_by_id:
+        # Auto-select first active regular (non-Sisyphus) goal as focused —
+        # unless the user explicitly unfocused everything (_unfocus_explicit flag).
+        if not self.focused_goal_id and not _unfocus_explicit and self.goals_by_id:
             self.focused_goal_id = next(
                 (g.id for g in self.goals_by_id.values() if not g.sisyphus_mode),
                 next(iter(self.goals_by_id)),

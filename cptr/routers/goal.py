@@ -836,6 +836,7 @@ async def focus_goal(request: Request, goal_id: str):
     state.focused_goal_id = goal_id
     import cptr.utils.goals as _m
     _m._snapshot_focused = goal_id
+    _m._unfocus_explicit = False
     goal = state.goals_by_id[goal_id]
     goal.updated_at = datetime.now().isoformat()
     state.save_all_goals()
@@ -870,12 +871,16 @@ async def unfocus_goal(request: Request, goal_id: str):
     state.focused_goal_id = None
     import cptr.utils.goals as _m
     _m._snapshot_focused = None
+    _m._unfocus_explicit = True
 
     try:
         ledger = GoalLedger(state.persistence.goal_dir)
         ledger.append(old_focused, "goal_unfocused", {})
     except Exception as e:
         logger.warning("Failed to log unfocus in ledger: %s", e)
+
+    # Persist the unfocused state so future loads don't re-focus
+    state.save_all_goals()
 
     return {"ok": True}
 
