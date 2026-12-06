@@ -491,7 +491,7 @@
 				<!-- Quick Actions -->
 				<div class="quick-actions">
 					<button type="button" class="action-btn" onclick={() => runAuditForActive(state.id)} title="Run completion audit">📋 Audit</button>
-					{#if auditResult && (activeTab[state.id] === 'audit')}
+					{#if auditResult}
 						<div class="audit-result {auditResult.is_complete ? 'ok' : ''}">
 							<strong>Audit Result:</strong> {auditResult.message}
 							{#if auditResult.is_complete}
