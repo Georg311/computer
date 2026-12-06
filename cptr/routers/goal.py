@@ -834,6 +834,8 @@ async def focus_goal(request: Request, goal_id: str):
 
     old_focused = state.focused_goal_id
     state.focused_goal_id = goal_id
+    import cptr.utils.goals as _m
+    _m._snapshot_focused = goal_id
     goal = state.goals_by_id[goal_id]
     goal.updated_at = datetime.now().isoformat()
     state.save_all_goals()
@@ -866,6 +868,8 @@ async def unfocus_goal(request: Request, goal_id: str):
 
     old_focused = state.focused_goal_id
     state.focused_goal_id = None
+    import cptr.utils.goals as _m
+    _m._snapshot_focused = None
 
     try:
         ledger = GoalLedger(state.persistence.goal_dir)

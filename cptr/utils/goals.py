@@ -593,7 +593,7 @@ LEDGER_EVENT_TYPES = [
     # Goal lifecycle
     "goal_created", "task_completed", "task_skipped", "goal_paused", "goal_resumed",
     "goal_complete", "goal_deleted", "audit_approved", "audit_rejected",
-    "budget_limited",
+    "budget_limited", "goal_focused", "goal_unfocused", "goal_tweaked",
     # Revision / optimistic locking (T0)
     "goal_revision_bumped", "goal_conflict_detected", "goal_reconciled_from_disk",
     # Task granularity (T2)
