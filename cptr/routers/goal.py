@@ -1042,8 +1042,8 @@ async def refresh_goal(request: Request, body: RefreshRequest):
 
     # Re-save pool snapshot so next cold start uses fresh state
     try:
-        snapshot = state._build_pool_snapshot()
-        state.persistence.save_pool_snapshot(snapshot)
+        active_pool = {gid: g for gid, g in state.goals_by_id.items() if g.status != GoalStatus.COMPLETE}
+        state.persistence.save_pool_snapshot_data(active_pool, _m._snapshot_focused)
     except Exception as e:
         logger.warning("Failed to refresh pool snapshot: %s", e)
 
