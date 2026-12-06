@@ -53,7 +53,7 @@
 	});
 
 	// Budget status for active goal
-	let budgetStatus: BudgetStatus | null = $derived(null);
+	let budgetStatus = $state<BudgetStatus | null>(null);
 
 	// Tweak state
 	let tweakObjective = $state('');
@@ -67,7 +67,7 @@
 	let repairMsg = $state<string | null>(null);
 
 	// Audit result for active goal
-	let auditResult: AuditResult | null = $derived(null);
+	let auditResult = $state<AuditResult | null>(null);
 
 	// Recovery state
 	let isRecovering = $state(false);
