@@ -1010,6 +1010,9 @@ async def refresh_goal(request: Request, body: RefreshRequest):
     _get_user(request)
 
     import cptr.utils.goals as _m
+    saved_snapshot_focused = _m._snapshot_focused
+    saved_unfocus_explicit = _m._unfocus_explicit
+    saved_pool_copy = dict(_m._pool_cache)
     _m._pool_cache.clear()
     _m._snapshot_focused = None
     if body.clear_ledger_cache:
@@ -1023,6 +1026,19 @@ async def refresh_goal(request: Request, body: RefreshRequest):
 
     state = GoalStateManager()
     state.load_all_active_goals()
+
+    # Restore the focused/unfocus-explicit state if we had it — refresh only
+    # clears caches, it must not forget an explicitly unfocused user.
+    if saved_unfocus_explicit:
+        _m._unfocus_explicit = True
+        _m._snapshot_focused = None
+        state.focused_goal_id = None
+        _m._pool_cache.clear()
+        _m._pool_cache.update(saved_pool_copy)
+    elif saved_snapshot_focused:
+        _m._snapshot_focused = saved_snapshot_focused
+        if saved_snapshot_focused in state.goals_by_id:
+            state.focused_goal_id = saved_snapshot_focused
 
     # Re-save pool snapshot so next cold start uses fresh state
     try:
