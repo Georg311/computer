@@ -1,3 +1,27 @@
+## [0.9.21.64] - 2026-12-06
+
+### Added
+- 🧠 **Goal System — Tweak-Endpoint `/api/goal/{id}/tweak`.** Objective/Budget/Mode/Sisyphus/Verification-Contract Revision über einen neuen Endpoint. Ziel: Tweak-Tab im GoalPanel.
+- 🧠 **Goal System — Exposing token_budget/usage + sisyphus/verification_contract in `GET /api/goal/{id}`.** Dashboard und Tweak-Tab lesen jetzt die vollständige Goal-State.
+- 🧠 **Goal System — Tweak-Tab in GoalPanel.** Objective/Budget/Sisyphus/Contract + Refresh/Repair-Actions im UI.
+- 🧠 **Goal System — Wälbares auditor_model in Settings > Models.** `goal.auditor_model` wählbar, Fallback auf `chat.default_model`.
+- 🧠 **Goal System — save_user_id & Duplikat-save.** user_id wird persistiert, Duplikat-`save_all_goals` entfernt.
+
+### Fixed
+- 🐛 **Goal System — Audit-Aufruf nutzt generate_text/auditor-model.** Ersetzt `Runtime.chat` / nicht existierende `llama-3.1-8b`. JSON-Braces im Audit-Prompt escaped.
+- 🐛 **Goal System — Audit JSON-Parsing.** `extract_json`-Fallback für Robustheit bei malformed auditor responses.
+- 🐛 **Goal System — Duplicate ledger entries.** `GoalLedger` duplicate-class entfernt; `save_all_goals` auto-detect dedupliziert; Snapshot-Fokus gegenueber post/unfocus-Sync.
+- 🐛 **Goal System — Refresh-Snapshot.** Refresh schreibt jetzt tatsächliches Pool-Daten; Refresh preserves focused/unfocus-State.
+- 🐛 **Goal System — Focus/Unfocus-State.** `_snapshot_focused` korrekt gesetzt/geleert; unfocused goal bleibt unfocused across loads.
+- 🐛 **Goal System — reactive state.** `expandedGoals`/`activeTab`/`budgetStatus`/`auditResult` sind jetzt reactive states (statt inert derived).
+- 🐛 **Goal System — fehlende Ledger event types.** focus/unfocus syncen `_snapshot_focused` + Ledger-Events.
+- 🐛 **Goal System — Dispatch-Verdrahtung.** `GoalAutoContinueManager` erwartet state manager; Dispatcher übergibt DATA_DIR path + goal_id an `GoalScheduler`/`should_dispatch`/`record_run`.
+- 🐛 **Goal System — audit API shape.** UI erhält `{approved, report}` statt der rohen Shape.
+- 🐛 **Goal System — archives goal.** Status-Wechsel in `archived` evictet aus Pool; Snapshot persistiert nach Approval.
+- 🐛 **Context — Rolling Threshold ignoriert.** Rolling mode löst Pi-Style genau an `context_window * percent_threshold` aus, nicht an classic threshold.
+
+---
+
 ## [0.9.21.63] - 2026-11-28
 
 ### Fixed
