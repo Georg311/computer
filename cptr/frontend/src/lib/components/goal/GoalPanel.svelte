@@ -24,7 +24,10 @@
 		focusGoal,
 		type GoalLedgerEntry,
 		type BudgetStatus,
-		type AuditResult
+		type AuditResult,
+		tweakGoal,
+		refreshGoalCaches,
+		repairGoal
 	} from '$lib/stores/goal';
 
 	let { oncreategoal }: { oncreategoal?: (description: string) => void } = $props();
@@ -51,6 +54,17 @@
 
 	// Budget status for active goal
 	let budgetStatus: BudgetStatus | null = $derived(null);
+
+	// Tweak state
+	let tweakObjective = $state('');
+	let tweakBudget = $state<number | ''>('');
+	let tweakContract = $state('');
+	let tweakSisyphus = $state(false);
+	let isTweaking = $state(false);
+	let tweakMsg = $state<string | null>(null);
+	let tweakErr = $state<string | null>(null);
+	let isRepairing = $state(false);
+	let repairMsg = $state<string | null>(null);
 
 	// Audit result for active goal
 	let auditResult: AuditResult | null = $derived(null);
@@ -231,6 +245,62 @@
 		auditResult = await runAudit(goalId);
 	}
 
+	function openTweak() {
+		tweakObjective = state?.objective ?? '';
+		tweakBudget = state?.token_budget ?? '';
+		tweakContract = '';
+		tweakSisyphus = state?.sisyphus_mode ?? false;
+		tweakMsg = null;
+		tweakErr = null;
+	}
+
+	async function handleTweak() {
+		if (!state) return;
+		isTweaking = true;
+		tweakErr = null;
+		tweakMsg = null;
+		const changes: Record<string, unknown> = {};
+		if (tweakObjective.trim() && tweakObjective.trim() !== state.objective) {
+			changes.objective = tweakObjective.trim();
+		}
+		if (tweakBudget !== '' && tweakBudget !== state.token_budget) {
+			changes.token_budget = Number(tweakBudget);
+		}
+		if (tweakSisyphus !== (state.sisyphus_mode ?? false)) {
+			changes.sisyphus_mode = tweakSisyphus;
+		}
+		if (tweakContract.trim()) {
+			changes.verification_contract = tweakContract.trim();
+		}
+		const result = await tweakGoal(state.id, changes);
+		if (result.ok) {
+			tweakMsg = Object.keys(result.changes ?? {}).length
+				? `Updated (revision ${result.revision})`
+				: 'No changes requested';
+			loadActiveGoal();
+		} else {
+			tweakErr = result.error || 'Tweak failed';
+		}
+		isTweaking = false;
+	}
+
+	async function handleRepair() {
+		if (!state) return;
+		if (!confirm('Repair this goal file? This overwrites the file.')) return;
+		isRepairing = true;
+		repairMsg = null;
+		const result = await repairGoal(state.id);
+		repairMsg = result.ok
+			? (result.status === 'ok' ? 'Already valid' : `Repaired (${result.status})`)
+			: result.error || 'Repair failed';
+		isRepairing = false;
+	}
+
+	async function handleRefresh() {
+		await refreshGoalCaches(true);
+		loadActiveGoal();
+	}
+
 	async function handleRecovery() {
 		isRecovering = true;
 		recoveryMsg = null;
@@ -376,6 +446,7 @@
 			<button class="tab {activeTab.get(state.id) === 'tasks' ? 'active' : ''}" onclick={() => switchTab(state.id, 'tasks')}>📋 Tasks</button>
 			<button class="tab {activeTab.get(state.id) === 'ledger' ? 'active' : ''}" onclick={() => switchTab(state.id, 'ledger')}>📒 Ledger</button>
 			<button class="tab {activeTab.get(state.id) === 'budget' ? 'active' : ''}" onclick={() => switchTab(state.id, 'budget')} title={state.token_budget ? `Budget: ${formatBudget(state.token_budget)}` : 'No budget set'}>💰 Budget</button>
+			<button class="tab {activeTab.get(state.id) === 'tweak' ? 'active' : ''}" onclick={() => { switchTab(state.id, 'tweak'); openTweak(); }} title="Tweak objective / budget / modes">🛠 Tweak</button>
 		</div>
 
 		<!-- Tasks Tab -->
@@ -475,6 +546,29 @@
 				{:else}
 					<p class="empty">No budget data available.</p>
 				{/if}
+			</div>
+		{:else if activeTab.get(state.id) === 'tweak'}
+			<div class="tab-content">
+				<div class="tweak-form">
+					<label>Objective
+						<textarea value={tweakObjective} oninput={(e) => tweakObjective = (e.target as HTMLTextAreaElement).value} rows={2}></textarea>
+					</label>
+					<label>Token budget
+						<input type="number" min="0" value={tweakBudget} oninput={(e) => tweakBudget = (e.target as HTMLInputElement).value === '' ? '' : Number((e.target as HTMLInputElement).value)} placeholder="no budget" />
+					</label>
+					<label class="check"><input type="checkbox" checked={tweakSisyphus} onchange={(e) => tweakSisyphus = (e.target as HTMLInputElement).checked} /> Sisyphus Mode</label>
+					<label>Verification contract
+						<textarea value={tweakContract} oninput={(e) => tweakContract = (e.target as HTMLTextAreaElement).value} rows={2} placeholder="Optional contract to mark complete"></textarea>
+					</label>
+					<div class="tweak-actions">
+						<button type="button" class="action-btn" onclick={handleTweak} disabled={isTweaking}>{isTweaking ? 'Saving…' : 'Apply Tweaks'}</button>
+						<button type="button" class="action-btn" onclick={handleRepair} disabled={isRepairing}>{isRepairing ? 'Repairing…' : 'Repair file'}</button>
+						<button type="button" class="action-btn" onclick={handleRefresh}>Refresh caches</button>
+					</div>
+					{#if tweakMsg}<p class="tweak-msg ok">{tweakMsg}</p>{/if}
+					{#if tweakErr}<p class="tweak-msg err">{tweakErr}</p>{/if}
+					{#if repairMsg}<p class="tweak-msg">{repairMsg}</p>{/if}
+				</div>
 			</div>
 		{/if}
 	{/if}
@@ -832,4 +926,13 @@
 	.error { color: #f87171; font-size: 0.7rem; margin-top: 4px; display: block; }
 
 	.no-goal { text-align: center; padding: 16px 0; color: #9ca3af; font-size: 0.75rem; }
+
+	.tweak-form { display: flex; flex-direction: column; gap: 8px; padding: 4px 0 8px; }
+	.tweak-form label { display: flex; flex-direction: column; gap: 4px; font-size: 0.72rem; color: #9ca3af; }
+	.tweak-form textarea, .tweak-form input[type="number"] { background: var(--bg-secondary, #2d3748); color: inherit; border: 1px solid var(--border-color, #333); border-radius: 6px; padding: 6px 8px; font-size: 0.78rem; resize: vertical; }
+	.tweak-form label.check { flex-direction: row; align-items: center; gap: 6px; }
+	.tweak-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+	.tweak-msg { margin: 0; font-size: 0.75rem; }
+	.tweak-msg.ok { color: #4ade80; }
+	.tweak-msg.err { color: #f87171; }
 </style>

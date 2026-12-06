@@ -425,3 +425,70 @@ export async function unfocusGoal(): Promise<void> {
 }
 
 export const goal$ = goal;
+
+/** Tweak a goal's objective / budget / sisyphus / contract. */
+export async function tweakGoal(
+	goalId: string,
+	changes: { objective?: string; token_budget?: number; sisyphus_mode?: boolean; verification_contract?: string }
+): Promise<{ ok: boolean; revision?: number; changes?: Record<string, unknown>; error?: string }> {
+	try {
+		const res = await fetch(`/api/goal/${goalId}/tweak`, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify(changes)
+		});
+		if (res.ok) {
+			const data = await res.json();
+			await fetchActiveGoal();
+			await fetchAllGoals();
+			return { ok: true, revision: data.revision, changes: data.changes };
+		}
+		const err = await res.json().catch(() => ({}));
+		return { ok: false, error: err.detail || `HTTP ${res.status}` };
+	} catch (e) {
+		console.warn('[goal] Tweak error:', e);
+		return { ok: false, error: String(e) };
+	}
+}
+
+/** Refresh goal state caches. */
+export async function refreshGoalCaches(clearLedger = true): Promise<boolean> {
+	try {
+		const res = await fetch('/api/goal/refresh', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ clear_pool: true, clear_ledger_cache: clearLedger })
+		});
+		if (res.ok) {
+			await fetchActiveGoal();
+			await fetchAllGoals();
+			return true;
+		}
+		return false;
+	} catch (e) {
+		console.warn('[goal] Refresh error:', e);
+		return false;
+	}
+}
+
+/** Repair a corrupt goal file. Requires confirm=true. */
+export async function repairGoal(goalId: string): Promise<{ ok: boolean; status?: string; error?: string }> {
+	try {
+		const res = await fetch(`/api/goal/${goalId}/repair`, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ confirm: true })
+		});
+		if (res.ok) {
+			const data = await res.json();
+			await fetchActiveGoal();
+			await fetchAllGoals();
+			return { ok: true, status: data.status };
+		}
+		const err = await res.json().catch(() => ({}));
+		return { ok: false, error: err.detail || `HTTP ${res.status}` };
+	} catch (e) {
+		console.warn('[goal] Repair error:', e);
+		return { ok: false, error: String(e) };
+	}
+}

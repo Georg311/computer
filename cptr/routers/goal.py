@@ -66,6 +66,15 @@ class GoalTweakRequest(BaseModel):
     verification_contract: str | None = None
 
 
+class RefreshRequest(BaseModel):
+    clear_pool: bool = True
+    clear_ledger_cache: bool = True
+
+
+class RepairRequest(BaseModel):
+    confirm: bool = False
+
+
 # ── Core Goal Endpoints ────────────────────────────────────────
 
 
@@ -978,3 +987,77 @@ async def tweak_goal(request: Request, goal_id: str, body: GoalTweakRequest):
             pass
 
     return {"ok": True, "revision": goal.revision, "changes": changes, "objective": goal.objective, "token_budget": goal.token_budget}
+
+
+# ── Refresh / Repair (pi-goal-x parity) ───────────────────────
+
+
+@router.post("/refresh")
+async def refresh_goal(request: Request, body: RefreshRequest):
+    """POST /api/goal/refresh — Evict in-memory caches and reload pool."""
+    _get_user(request)
+
+    import cptr.utils.goals as _m
+    _m._pool_cache.clear()
+    _m._snapshot_focused = None
+    if body.clear_ledger_cache:
+        try:
+            from cptr.utils.goals import GoalLedger
+            # ledger cache lives in persistence layer — force reload by clearing persistence cache
+            persist = _m.GoalPersistence()
+            persist._cache.clear() if hasattr(persist, "_cache") else None
+        except Exception:
+            pass
+
+    state = GoalStateManager()
+    state.load_all_active_goals()
+
+    # Re-save pool snapshot so next cold start uses fresh state
+    try:
+        snapshot = state._build_pool_snapshot()
+        state.persistence.save_pool_snapshot(snapshot)
+    except Exception as e:
+        logger.warning("Failed to refresh pool snapshot: %s", e)
+
+    return {"ok": True, "goals": len(state.goals_by_id)}
+
+
+@router.post("/{goal_id}/repair")
+async def repair_goal(request: Request, goal_id: str, body: RepairRequest):
+    """POST /api/goal/{goal_id}/repair — Repair a single corrupt goal file."""
+    _get_user(request)
+
+    if not body.confirm:
+        raise HTTPException(status_code=400, detail="confirm=true required — repair overwrites files")
+
+    persistence = GoalStateManager().persistence
+    manager = GoalRecoveryManager(persistence)
+
+    # Inspect the specific file
+    filepath = persistence.goal_dir / f"goal_{goal_id}.json"
+    if not filepath.exists():
+        raise HTTPException(status_code=404, detail="Goal file not found")
+
+    try:
+        with open(filepath) as f:
+            data = json.load(f)
+        record_dict = {k: v for k, v in data.items() if k != "version"}
+        goal = GoalRecord.from_dict(record_dict)
+        # Valid parse — mark ok, no-op
+        return {"ok": True, "goal_id": goal_id, "status": "ok", "message": "File already valid"}
+    except Exception as e:
+        # Repair via regex extraction
+        try:
+            with open(filepath, "rb") as f:
+                raw = f.read().decode("utf-8", errors="replace")
+            id_match = re.search(r'"id"\s*:\s*"([^"]+)"', raw)
+            objective_match = re.search(r'"objective"\s*:\s*"([^"]+)"', raw)
+            if not id_match or not objective_match:
+                raise HTTPException(status_code=422, detail=f"Cannot extract id/objective: {e}")
+            goal = GoalRecord(id=id_match.group(1), objective=objective_match.group(1))
+            persistence.save_goal(goal)
+            return {"ok": True, "goal_id": goal.id, "status": "repaired", "original_error": str(e)}
+        except HTTPException:
+            raise
+        except Exception as inner:
+            raise HTTPException(status_code=500, detail=f"Repair failed: {inner}")

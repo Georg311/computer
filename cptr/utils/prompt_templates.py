@@ -254,6 +254,14 @@ def _render_system_template(template: str, variables: dict[str, str]) -> str:
 def _build_goal_context() -> str:
     """Build compact goal context string for system prompt (~500 chars max)."""
     try:
+        # Feature flag: if dashboard is disabled, skip goal context entirely.
+        try:
+            from cptr.utils.config import load_app_config_from_toml
+            if not bool(load_app_config_from_toml().get("goal.dashboard_enabled", True)):
+                return ""
+        except Exception:
+            pass
+
         from cptr.utils.goals import GoalStateManager, TaskStatus
 
         state = GoalStateManager()
@@ -279,9 +287,23 @@ def _build_goal_context() -> str:
         else:
             pending_str = "Not yet planned"
 
+        extras = []
+        if goal.sisyphus_mode:
+            extras.append("Sisyphus Mode: ON (ordered plan, do not adapt)")
+        if goal.verification_contract:
+            contract = goal.verification_contract.strip()
+            if len(contract) > 200:
+                contract = contract[:197] + "..."
+            extras.append(f"Verification Contract: {contract}")
+        if goal.revision and goal.revision > 0:
+            extras.append(f"Revision: {goal.revision}")
+        if goal.completed_at:
+            extras.append(f"Completed at: {goal.completed_at}")
+        extras_str = "\n" + "\n".join(extras) if extras else ""
+
         context = f"""# ACTIVE GOAL
 Objective: {goal.objective}
-Status: {goal.status.value}
+Status: {goal.status.value}{extras_str}
 
 Current Task: {current_task_title}
 
