@@ -47,11 +47,13 @@ export interface BudgetStatus {
 }
 
 export interface AuditResult {
-	goal_id: string;
+	goal_id?: string;
 	is_complete: boolean;
-	pending_tasks: number;
+	pending_tasks?: number;
 	message: string;
 	ok?: boolean;
+	approved?: boolean;
+	report?: string;
 }
 
 export interface AutoContinueResult {
@@ -368,7 +370,17 @@ export async function runAudit(goalId: string): Promise<AuditResult | null> {
 	try {
 		const res = await fetch(`/api/goal/audit/${goalId}`, { method: 'POST' });
 		if (res.ok) {
-			const data: AuditResult = await res.json();
+			const raw: any = await res.json();
+			// Backend returns { ok, approved, report } — normalize to UI shape
+			const data: AuditResult = {
+				is_complete: !!raw.is_complete || raw.approved === true,
+				message: raw.message ?? raw.report ?? '',
+				goal_id: raw.goal_id ?? goalId,
+				pending_tasks: raw.pending_tasks,
+				ok: raw.ok,
+				approved: raw.approved,
+				report: raw.report
+			};
 			auditCache.set(goalId, data);
 			return data;
 		} else if (res.status !== 404) {
