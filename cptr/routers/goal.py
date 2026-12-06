@@ -180,6 +180,9 @@ async def create_goal(request: Request, body: GoalCreateRequest):
 
     # Set this as the focused goal
     state.focused_goal_id = goal_id
+    import cptr.utils.goals as _m
+    _m._snapshot_focused = goal_id
+    _m._unfocus_explicit = False
     state.save_all_goals()
     try:
         state.ledger.append(goal_id, "goal_created", {"objective": draft.objective})
