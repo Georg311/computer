@@ -911,21 +911,6 @@ class GoalStateManager:
             self.persistence._saving_from_batch = True
             try:
                 for goal in list(self.goals_by_id.values()):
-                    # Append ledger entry on status transitions
-                    if goal.id not in getattr(self, '_prev_status', {}):
-                        self.ledger.append(goal.id, "goal_created", {"objective": goal.objective})
-                    old_status = self._prev_status.get(goal.id)
-                    new_status = goal.status.value
-                    if old_status and old_status != new_status:
-                        event_map = {
-                            ("active", "paused"): "goal_paused",
-                            ("paused", "active"): "goal_resumed",
-                            ("active", "complete"): "goal_complete",
-                            ("blocked", "complete"): "goal_complete",
-                        }
-                        self.ledger.append(goal.id, event_map.get((old_status, new_status), "goal_created"))
-                    self._prev_status[goal.id] = new_status
-
                     # Optimistic save — per-file lock skipped (already held by outer context)
                     try:
                         success = self.persistence.save_goal_locked(goal)
